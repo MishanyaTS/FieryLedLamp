@@ -547,11 +547,13 @@ uint8_t PRINT_TIME ;
 uint16_t PRINT_WEATHER ;
 
 uint8_t tft_on = USE_TFT ? 1 : 0;     // Использовать дисплей TFT: 0 - выкл, 1 - вкл
+#if (USE_TFT || USE_TM1637)
+uint8_t tft_day_brightness = 100;
+uint8_t tft_night_brightness = 10;
+#endif
 #if USE_TFT
 uint8_t tft_clock_color = 0;
 uint8_t tft_weather_color = 1;
-uint8_t tft_day_brightness = 100;
-uint8_t tft_night_brightness = 10;
 bool     tft_ticker_on = false;
 uint8_t  tft_ticker_color = 0;
 uint16_t tft_ticker_speed = 60;
@@ -971,23 +973,25 @@ void setup()  //================================================================
   espMode = jsonReadtoInt(configSetup, "ESP_mode");
   PRINT_TIME = jsonReadtoInt(configSetup, "print_time");
   PRINT_WEATHER = jsonReadtoInt(configSetup, "print_weather");
-  #if USE_TFT
+  #if (USE_TFT || USE_TM1637)
   {
     String configDisplay = readFile(F("config_display.json"), 1024);
     if (configDisplay == F("Failed") || configDisplay == F("Large")) configDisplay = F("{}");
+    #if USE_TFT
     tft_clock_color = jsonReadtoInt(configDisplay, "tft_clock_color");
     tft_weather_color = jsonReadtoInt(configDisplay, "tft_weather_color");
+    #endif
     bool tftBrightnessConfigChanged = false;
     String tftDayBrightnessCfg = jsonRead(configDisplay, "tft_day_bright");
     String tftNightBrightnessCfg = jsonRead(configDisplay, "tft_night_bright");
     if (tftDayBrightnessCfg.length()) {
-      tft_day_brightness = constrain(tftDayBrightnessCfg.toInt(), 1, BRIGHTNESS_PERCENT_MAX);
+      tft_day_brightness = constrain(tftDayBrightnessCfg.toInt(), 0, BRIGHTNESS_PERCENT_MAX);
     } else {
       tft_day_brightness = brightnessByteToPercent(constrain(jsonReadtoInt(configSetup, "day_bright"), 1, 255));
       tftBrightnessConfigChanged = true;
     }
     if (tftNightBrightnessCfg.length()) {
-      tft_night_brightness = constrain(tftNightBrightnessCfg.toInt(), 1, BRIGHTNESS_PERCENT_MAX);
+      tft_night_brightness = constrain(tftNightBrightnessCfg.toInt(), 0, BRIGHTNESS_PERCENT_MAX);
     } else {
       tft_night_brightness = brightnessByteToPercent(constrain(jsonReadtoInt(configSetup, "night_bright"), 1, 255));
       tftBrightnessConfigChanged = true;
@@ -1000,11 +1004,13 @@ void setup()  //================================================================
       jsonWrite(configDisplay, "tft_night_bright", tft_night_brightness);
       tftBrightnessConfigChanged = true;
     }
+    #if USE_TFT
     tft_ticker_on = jsonReadtoInt(configDisplay, "tft_ticker_on");
     tft_ticker_color = jsonReadtoInt(configDisplay, "tft_ticker_color");
     tft_ticker_speed = jsonReadtoInt(configDisplay, "tft_ticker_speed");
     tft_ticker_period = jsonReadtoInt(configDisplay, "tft_ticker_period");
     (jsonRead(configDisplay, "tft_ticker_text")).toCharArray(TFTTickerText, (jsonRead(configDisplay, "tft_ticker_text")).length() + 1);
+    #endif
     if (tftBrightnessConfigChanged) writeFile(F("config_display.json"), configDisplay);
   }
   #endif
@@ -1043,6 +1049,9 @@ void setup()  //================================================================
     dayNightBrightnessConfigChanged = true;
   }
   if (dayNightBrightnessConfigChanged) saveConfig();
+  #if USE_TM1637
+  TM1637_ApplyBrightnessNow();
+  #endif
   DONT_TURN_ON_AFTER_SHUTDOWN = jsonReadtoInt(configSetup, "effect_always"); 
   FavoritesManager::rndCycle = jsonReadtoInt(configSetup, "rnd_cycle");  // Перемешать Цикл
   AUTOMATIC_OFF_TIME = (30UL * 60UL * 1000UL) * ( uint32_t )(jsonReadtoInt(configSetup, "timer5h"));

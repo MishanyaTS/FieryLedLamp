@@ -454,6 +454,29 @@ String Get_Time(time_t LocalTime) {
 }
 
 #if USE_TM1637
+static uint8_t tm1637BrightnessLevel(uint8_t brightness) {
+  if (!brightness) return 0U;
+  return (uint8_t)(((uint16_t)brightness * 7U + 127U) / 255U);
+}
+
+static void tm1637WriteBrightness(uint8_t brightness) {
+  display.setBrightness(tm1637BrightnessLevel(brightness), brightness != 0U);
+}
+
+static uint8_t tm1637TargetBrightnessPercent() {
+  if (!timeSynched) return tft_day_brightness;
+
+  if (NIGHT_HOURS_START >= NIGHT_HOURS_STOP) {
+    return (thisTime >= NIGHT_HOURS_START || thisTime <= NIGHT_HOURS_STOP)
+      ? tft_night_brightness
+      : tft_day_brightness;
+  }
+
+  return (thisTime >= NIGHT_HOURS_START && thisTime <= NIGHT_HOURS_STOP)
+    ? tft_night_brightness
+    : tft_day_brightness;
+}
+
 void clockTicker_blink()
 {
   if (!tm1637_on) return;
@@ -462,9 +485,14 @@ void clockTicker_blink()
   //tm1637_brightness ();
   if (dawnFlag == 1 || sunsetFlag == 1)  //если рассвет или закат - мигаем  часами
   {
+    if (tm1637TargetBrightnessPercent() == 0U) {
+      DispBrightness = 0U;
+      tm1637WriteBrightness(DispBrightness);
+      return;
+    }
     if (millis() - tmr_blink > 100) {
       tmr_blink = millis();
-      display.setBrightness((DispBrightness/51U)>4 ? 7 : DispBrightness/51U , DispBrightness);
+      tm1637WriteBrightness(DispBrightness);
         #if USE_WEATHER
           if (!(inClockWeatherMode && !showClock)) {
           display.displayClock(hours, last_minute);
@@ -485,32 +513,20 @@ void clockTicker_blink()
   
   else {
         tm1637_brightness ();
-        display.setBrightness((DispBrightness/51U)>4 ? 7 : DispBrightness/51U , DispBrightness);
+        tm1637WriteBrightness(DispBrightness);
         display.displayClock(hours, last_minute);
       } 
   }    
 }
 
 void tm1637_brightness ()   {  // установка яркости в зависимости от  день/ночь
+  DispBrightness = brightnessPercentToByte(tm1637TargetBrightnessPercent());
+}
 
-  if (NIGHT_HOURS_START >= NIGHT_HOURS_STOP)                          // ночное время включает переход через полночь
-  {
-    if (thisTime >= NIGHT_HOURS_START || thisTime <= NIGHT_HOURS_STOP)   {  // период действия ночного времени
-       DispBrightness = brightnessPercentToByte(NIGHT_HOURS_BRIGHTNESS);
-    }
-    else   {
-      DispBrightness = brightnessPercentToByte(DAY_HOURS_BRIGHTNESS);
-    }
-  }
-  else                                                                // ночное время не включает переход через полночь
-  {
-    if (thisTime >= NIGHT_HOURS_START && thisTime <= NIGHT_HOURS_STOP)   {// период действия ночного времени
-       DispBrightness = brightnessPercentToByte(NIGHT_HOURS_BRIGHTNESS);
-    }
-    else   {
-      DispBrightness = brightnessPercentToByte(DAY_HOURS_BRIGHTNESS);
-    }
-  }
+void TM1637_ApplyBrightnessNow() {
+  if (!tm1637_on) return;
+  tm1637_brightness();
+  tm1637WriteBrightness(DispBrightness);
 }
 
  #endif

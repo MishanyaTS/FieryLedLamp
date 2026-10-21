@@ -14,13 +14,15 @@ void User_setings ()  {
 #if USE_TFT
  HTTP.on("/tft_clock_color", handle_tft_clock_color);   // Цвет часов на TFT
  HTTP.on("/tft_weather_color", handle_tft_weather_color); // Цвет погоды на TFT
- HTTP.on("/tft_day_bright", handle_tft_day_bright); // Дневная яркость TFT
- HTTP.on("/tft_night_bright", handle_tft_night_bright); // Ночная яркость TFT
  HTTP.on("/tft_ticker_on", handle_tft_ticker_on); // Включить бегущаю строку на TFT
  HTTP.on("/tft_ticker_color", handle_tft_ticker_color); // Цвет бегущаей строки на TFT
  HTTP.on("/tft_ticker_speed", handle_tft_ticker_speed); // Скорость бегущаей строки на TFT
  HTTP.on("/tft_ticker_period", handle_tft_ticker_period); // Период бегущаей строки на TFT
  HTTP.on("/tft_ticker_text", handle_tft_ticker_text); // Период бегущаей строки на TFT
+#endif
+#if (USE_TFT || USE_TM1637)
+ HTTP.on("/tft_day_bright", handle_tft_day_bright); // Дневная яркость дисплеев
+ HTTP.on("/tft_night_bright", handle_tft_night_bright); // Ночная яркость дисплеев
 #endif
  HTTP.on("/ESP_mode", handle_ESP_mode); // Установка ESP Mode
  HTTP.on("/wifi_multi", HTTP_GET, []() { // Переключение между сохранёнными Wi-Fi сетями
@@ -822,27 +824,41 @@ void handle_tft_weather_color() {
   writeFile(F("config_display.json"), configDisplay);
   HTTP.send(200, F("text/plain"), F("OK"));
 }
+#endif
 
+#if (USE_TFT || USE_TM1637)
 void handle_tft_day_bright() {
   String configDisplay = readFile(F("config_display.json"), 1024);
   if (configDisplay == F("Failed") || configDisplay == F("Large")) configDisplay = F("{}");
-  tft_day_brightness = constrain(HTTP.arg("tft_day_bright").toInt(), 1, BRIGHTNESS_PERCENT_MAX);
+  tft_day_brightness = constrain(HTTP.arg("tft_day_bright").toInt(), 0, BRIGHTNESS_PERCENT_MAX);
   jsonWrite(configDisplay, "tft_day_bright", tft_day_brightness);
   writeFile(F("config_display.json"), configDisplay);
+  #if USE_TFT
   TFT_ApplyBrightnessNow();
+  #endif
+  #if USE_TM1637
+  TM1637_ApplyBrightnessNow();
+  #endif
   HTTP.send(200, F("application/json"), F("{\"should_refresh\": \"true\"}"));
 }
 
 void handle_tft_night_bright() {
   String configDisplay = readFile(F("config_display.json"), 1024);
   if (configDisplay == F("Failed") || configDisplay == F("Large")) configDisplay = F("{}");
-  tft_night_brightness = constrain(HTTP.arg("tft_night_bright").toInt(), 1, BRIGHTNESS_PERCENT_MAX);
+  tft_night_brightness = constrain(HTTP.arg("tft_night_bright").toInt(), 0, BRIGHTNESS_PERCENT_MAX);
   jsonWrite(configDisplay, "tft_night_bright", tft_night_brightness);
   writeFile(F("config_display.json"), configDisplay);
+  #if USE_TFT
   TFT_ApplyBrightnessNow();
+  #endif
+  #if USE_TM1637
+  TM1637_ApplyBrightnessNow();
+  #endif
   HTTP.send(200, F("application/json"), F("{\"should_refresh\": \"true\"}"));
 }
+#endif
 
+#if USE_TFT
 void handle_tft_ticker_on() {
   String configDisplay = readFile(F("config_display.json"), 1024);
   if (configDisplay == F("Failed") || configDisplay == F("Large")) configDisplay = F("{}");
@@ -2456,7 +2472,7 @@ void handle_tm1637_on ()   {
       display.clear();
       DisplayFlag = 0;
     } else {
-      display.setBrightness(DispBrightness);
+      TM1637_ApplyBrightnessNow();
       display.displayByte(_dash, _dash, _dash, _dash);
       LastEffect = 255;
       tmr_clock = millis();

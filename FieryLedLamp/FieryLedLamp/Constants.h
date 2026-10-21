@@ -1,6 +1,6 @@
 #pragma once
 
-#define VERSION      " v7.8.1"
+#define VERSION      " v7.8.3"
 
 // =============  ВНЕШНЕЕ УПРАВЛЕНИЕ  ============================================================
 #define USE_MQTT 1                                          // Использовать MQTT: 0 - нет, 1 - да
@@ -317,7 +317,7 @@ uint16_t dynamicFrameDelay();
 
 static inline uint8_t brightnessPercentToByte(uint8_t brightness)
 {
-  brightness = constrain(brightness, 1U, BRIGHTNESS_PERCENT_MAX);
+  brightness = constrain(brightness, 0U, BRIGHTNESS_PERCENT_MAX);
   return (uint8_t)(((uint16_t)brightness * 255U + 50U) / 100U);
 }
 
