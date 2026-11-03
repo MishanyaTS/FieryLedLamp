@@ -915,6 +915,16 @@ void handleWebFlashBackupSerial() {
 
     webFlashCommand.trim();
 
+    // Web Flasher: фактический объём инициализированной PSRAM, в байтах.
+    // На пустой плате эта команда недоступна; Web Flasher оставит прочерк.
+    if (webFlashCommand == F("WEBFLASH_PSRAM")) {
+      Serial.print(F("WEBFLASH_PSRAM:"));
+      Serial.println(psramFound() ? ESP.getPsramSize() : 0U);
+      Serial.flush();
+      webFlashCommand = "";
+      continue;
+    }
+
     if (webFlashCommand == F("WEBFLASH_BACKUP")) {
       Serial.println(F("WEBFLASH_BACKUP_START"));
       Serial.flush();
